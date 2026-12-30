@@ -3,7 +3,7 @@
   Complete project details at https://RandomNerdTutorials.com/esp32-esp8266-web-server-timer-pulse/
   The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 *********/
-
+/*https://randomnerdtutorials.com/esp32-esp8266-web-server-timer-pulse/*/
 // Import required libraries
 #ifdef ESP32
   #include <WiFi.h>
@@ -55,28 +55,89 @@ const char index_html[] PROGMEM = R"rawliteral(
   <p><span id="timerValue">%TIMERVALUE%</span> s</p>
   <p><input type="range" onchange="updateSliderTimer(this)" id="timerSlider" min="1" max="20" value="%TIMERVALUE%" step="1" class="slider2"></p>
   %BUTTONPLACEHOLDER%
+
+
 <script>
+
+var blinkTimer;
+var countdownTimer;
+var stopTimer;
+
 function toggleCheckbox(element) {
-  var sliderValue = document.getElementById("timerSlider").value;
-  var xhr = new XMLHttpRequest();
-  if(element.checked){ xhr.open("GET", "/update?state=1", true); xhr.send();
-    var count = sliderValue, timer = setInterval(function() {
-      count--; document.getElementById("timerValue").innerHTML = count;
-      if(count == 0){ clearInterval(timer); document.getElementById("timerValue").innerHTML = document.getElementById("timerSlider").value; }
+
+  clearInterval(blinkTimer);
+  clearInterval(countdownTimer);
+  clearTimeout(stopTimer);
+
+  var sliderValue = Number(
+    document.getElementById("timerSlider").value
+  );
+
+  var count = sliderValue;
+  var ledState = 1;
+
+  function sendState(state) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", "/update?state=" + state, true);
+    xhr.send();
+  }
+
+  if (element.checked) {
+
+    // Turn LED ON initially
+    sendState(1);
+
+    // Toggle LED every 500 milliseconds
+    blinkTimer = setInterval(function() {
+      ledState = 1 - ledState;
+      sendState(ledState);
+    }, 500);
+
+    // Update countdown every second
+    countdownTimer = setInterval(function() {
+      count--;
+      document.getElementById("timerValue").innerHTML = count;
     }, 1000);
-    sliderValue = sliderValue*1000;
-    setTimeout(function(){ xhr.open("GET", "/update?state=0", true); 
-    document.getElementById(element.id).checked = false; xhr.send(); }, sliderValue);
+
+    // Stop after selected duration
+    stopTimer = setTimeout(function() {
+
+      clearInterval(blinkTimer);
+      clearInterval(countdownTimer);
+
+      sendState(0);
+      element.checked = false;
+
+      document.getElementById("timerValue").innerHTML =
+        document.getElementById("timerSlider").value;
+
+    }, sliderValue * 1000);
+
+  } else {
+
+    // Stop manually
+    sendState(0);
+
+    document.getElementById("timerValue").innerHTML =
+      document.getElementById("timerSlider").value;
   }
 }
+
 function updateSliderTimer(element) {
-  var sliderValue = document.getElementById("timerSlider").value;
-  document.getElementById("timerValue").innerHTML = sliderValue;
+
+  var sliderValue =
+    document.getElementById("timerSlider").value;
+
+  document.getElementById("timerValue").innerHTML =
+    sliderValue;
+
   var xhr = new XMLHttpRequest();
-  xhr.open("GET", "/slider?value="+sliderValue, true);
+  xhr.open("GET", "/slider?value=" + sliderValue, true);
   xhr.send();
 }
+
 </script>
+
 </body>
 </html>
 )rawliteral";
